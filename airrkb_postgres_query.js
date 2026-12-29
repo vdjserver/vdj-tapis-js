@@ -68,13 +68,13 @@ AKPostgresQuery.formatField = function(filter_type, name, stay_jsonb = false) {
         if (fields.length == 1) return name;
         if (fields.length == 2) {
             if (fields[0] == 'complex') format_name = 'c.' + fields[1];
-            if (fields[0] == 'trb_chain') format_name = 'chb.' + fields[1];
-            if (fields[0] == 'tra_chain') format_name = 'cha.' + fields[1];
-            if (fields[0] == 'trg_chain') format_name = 'chg.' + fields[1];
-            if (fields[0] == 'trd_chain') format_name = 'chd.' + fields[1];
-            if (fields[0] == 'igh_chain') format_name = 'chh.' + fields[1];
-            if (fields[0] == 'igk_chain') format_name = 'chk.' + fields[1];
-            if (fields[0] == 'igl_chain') format_name = 'chl.' + fields[1];
+            if (fields[0] == 'trb_chain') format_name = 'trb_' + fields[1];
+            if (fields[0] == 'tra_chain') format_name = 'tra_' + fields[1];
+            if (fields[0] == 'trg_chain') format_name = 'trg_' + fields[1];
+            if (fields[0] == 'trd_chain') format_name = 'trd_' + fields[1];
+            if (fields[0] == 'igh_chain') format_name = 'igh_' + fields[1];
+            if (fields[0] == 'igk_chain') format_name = 'igk_' + fields[1];
+            if (fields[0] == 'igl_chain') format_name = 'igl_' + fields[1];
             if (fields[0] == 'epitope') format_name = 'e.' + fields[1];
             if (fields[0] == 'antigen') format_name = 'a.' + fields[1];
             if (fields[0] == 'mhc') format_name = 'm.' + fields[1];

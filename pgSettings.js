@@ -44,7 +44,7 @@ var pgSettings = {
 
     // AIRR Knowledge
     query_timeout: Number(process.env.POSTGRES_QUERY_TIMEOUT),
-    max_results: 10000,
+    max_results: 1000,
     download_timeout: 600000,
     max_download_results: 1000000,
 

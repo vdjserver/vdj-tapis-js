@@ -183,8 +183,9 @@ pgIO.performQueryOperation = async function(complex_filter, assay_filter, error,
     }
 
     // TODO: field lists should come from schema
-    let complex_fields = ['species', 'paired_chain', 'akc_id'];
-    let chain_fields = ['species', 'complete_vdj', 'sequence', 'sequence_aa', 'locus', 'v_subgroup', 'v_gene', 'v_call', 'd_call', 'j_subgroup', 'j_gene', 'j_call', 'c_call', 'junction_aa', 'akc_id'];
+    let complex_fields = ['species', 'akc_id'];
+    let major_chain_fields = ['sequence', 'sequence_aa', 'v_subgroup', 'v_gene', 'v_call', 'd_call', 'j_subgroup', 'j_gene', 'j_call', 'c_call', 'junction_aa', 'akc_id'];
+    let minor_chain_fields = ['sequence', 'sequence_aa', 'v_subgroup', 'v_gene', 'v_call', 'j_subgroup', 'j_gene', 'j_call', 'c_call', 'junction_aa', 'akc_id'];
     let antigen_fields = ['source_molecule', 'source_species', 'akc_id'];
     let epitope_fields = ['sequence_aa', 'modifications', 'akc_id'];
     let mhc_fields = ['mhc_class', 'mhc_label', 'akc_id'];
@@ -194,111 +195,92 @@ pgIO.performQueryOperation = async function(complex_filter, assay_filter, error,
         let join_clause = "";
         let select_fields = [];
         let header_fields = [];
-        let queryText = 'SELECT ';
-        if (count_only) queryText += ' COUNT(*) ';
-        else {
-            for (let i in complex_fields) select_fields.push('c.' + complex_fields[i] + ' AS complex_' + complex_fields[i]);
-            for (let i in antigen_fields) select_fields.push('a.' + antigen_fields[i] + ' AS antigen_' + antigen_fields[i]);
-            for (let i in epitope_fields) select_fields.push('e.' + epitope_fields[i] + ' AS epitope_' + epitope_fields[i]);
 
-            // For headers in output file
-            header_fields.push('documents');
-            for (let i in antigen_fields) header_fields.push('antigen_' + antigen_fields[i]);
-            for (let i in epitope_fields) header_fields.push('epitope_' + epitope_fields[i]);
-        }
+        for (let i in complex_fields) select_fields.push('c.' + complex_fields[i] + ' AS complex_' + complex_fields[i]);
+        for (let i in antigen_fields) select_fields.push('a.' + antigen_fields[i] + ' AS antigen_' + antigen_fields[i]);
+        for (let i in epitope_fields) select_fields.push('e.' + epitope_fields[i] + ' AS epitope_' + epitope_fields[i]);
+
+        // For headers in output file
+        header_fields.push('documents');
+        for (let i in antigen_fields) header_fields.push('antigen_' + antigen_fields[i]);
+        for (let i in epitope_fields) header_fields.push('epitope_' + epitope_fields[i]);
 
         if (complex_filter['receptor_type'] == 'alpha-beta') {
             if (complex_filter['paired_chain_only'])
-                table_name = 'PairedAlphaBetaReceptorComposite';
+                table_name = 'PairedAlphaBetaTCRComplexComposite';
             else
-                table_name = 'AlphaBetaReceptorComposite';
+                table_name = 'AlphaBetaTCRComplexComposite';
 
             join_clause += ' FROM "' + table_name + '" c';
-            join_clause += ' LEFT OUTER JOIN "BetaChain" chb ON c.trb_chain = chb.hash_infer_vdj_sequence_aa';
-            join_clause += ' LEFT OUTER JOIN "AlphaChain" cha ON c.tra_chain = cha.hash_infer_vdj_sequence_aa';
             join_clause += ' LEFT OUTER JOIN "Antigen" a ON c.antigen = a.akc_id';
             join_clause += ' LEFT OUTER JOIN "Epitope" e ON c.epitope = e.akc_id';
             join_clause += ' LEFT OUTER JOIN "MajorHistocompatibilityComplex" m ON c.mhc = m.akc_id';
-            join_clause += ' JOIN "Assay_receptor_composites" arc ON arc.receptor_composites_akc_id = c.akc_id';
+            join_clause += ' JOIN "Assay_ab_tcell_complexes" arc ON arc.ab_tcell_complexes_akc_id = c.akc_id';
             join_clause += ' JOIN "QueryAssay" qa ON qa.akc_id = arc.assay_akc_id';
 
-            if (! count_only) {
-                for (let i in chain_fields) select_fields.push('cha.' + chain_fields[i] + ' AS tra_chain_' + chain_fields[i]);
-                for (let i in chain_fields) select_fields.push('chb.' + chain_fields[i] + ' AS trb_chain_' + chain_fields[i]);
-                for (let i in mhc_fields) select_fields.push('m.' + mhc_fields[i] + ' AS mhc_' + mhc_fields[i]);
+            for (let i in minor_chain_fields) select_fields.push('c.tra_' + minor_chain_fields[i]);
+            for (let i in major_chain_fields) select_fields.push('c.trb_' + major_chain_fields[i]);
+            for (let i in mhc_fields) select_fields.push('m.' + mhc_fields[i] + ' AS mhc_' + mhc_fields[i]);
 
-                for (let i in mhc_fields) header_fields.push('mhc_' + mhc_fields[i]);
-                for (let i in chain_fields) header_fields.push('tra_chain_' + chain_fields[i]);
-                for (let i in chain_fields) header_fields.push('trb_chain_' + chain_fields[i]);
-            }
+            for (let i in mhc_fields) header_fields.push('mhc_' + mhc_fields[i]);
+            for (let i in minor_chain_fields) header_fields.push('tra_' + minor_chain_fields[i]);
+            for (let i in major_chain_fields) header_fields.push('trb_' + major_chain_fields[i]);
 
         } else if (complex_filter['receptor_type'] == 'gamma-delta') {
             if (complex_filter['paired_chain_only'])
-                table_name = 'PairedGammaDeltaReceptorComposite';
+                table_name = 'PairedGammaDeltaTCRComplexComposite';
             else
-                table_name = 'GammaDeltaReceptorComposite';
+                table_name = 'GammaDeltaTCRComplexComposite';
 
             join_clause += ' FROM "' + table_name + '" c';
-            join_clause += ' LEFT OUTER JOIN "GammaChain" chg ON c.trg_chain = chg.hash_infer_vdj_sequence_aa';
-            join_clause += ' LEFT OUTER JOIN "DeltaChain" chd ON c.trd_chain = chd.hash_infer_vdj_sequence_aa';
             join_clause += ' LEFT OUTER JOIN "Antigen" a ON c.antigen = a.akc_id';
             join_clause += ' LEFT OUTER JOIN "Epitope" e ON c.epitope = e.akc_id';
             join_clause += ' LEFT OUTER JOIN "MajorHistocompatibilityComplex" m ON c.mhc = m.akc_id';
-            join_clause += ' JOIN "Assay_receptor_composites" arc ON arc.receptor_composites_akc_id = c.akc_id';
+            join_clause += ' JOIN "Assay_gd_tcell_complexes" arc ON arc.gd_tcell_complexes_akc_id = c.akc_id';
             join_clause += ' JOIN "QueryAssay" qa ON qa.akc_id = arc.assay_akc_id';
 
-            if (! count_only) {
-                for (let i in chain_fields) select_fields.push('chg.' + chain_fields[i] + ' AS trg_chain_' + chain_fields[i]);
-                for (let i in chain_fields) select_fields.push('chd.' + chain_fields[i] + ' AS trd_chain_' + chain_fields[i]);
-                for (let i in mhc_fields) select_fields.push('m.' + mhc_fields[i] + ' AS mhc_' + mhc_fields[i]);
+            for (let i in minor_chain_fields) select_fields.push('c.trg_' + minor_chain_fields[i]);
+            for (let i in major_chain_fields) select_fields.push('c.trd_' + major_chain_fields[i]);
+            for (let i in mhc_fields) select_fields.push('m.' + mhc_fields[i] + ' AS mhc_' + mhc_fields[i]);
 
-                for (let i in mhc_fields) header_fields.push('mhc_' + mhc_fields[i]);
-                for (let i in chain_fields) header_fields.push('trg_chain_' + chain_fields[i]);
-                for (let i in chain_fields) header_fields.push('trd_chain_' + chain_fields[i]);
-            }
+            for (let i in mhc_fields) header_fields.push('mhc_' + mhc_fields[i]);
+            for (let i in minor_chain_fields) header_fields.push('trg_' + minor_chain_fields[i]);
+            for (let i in major_chain_fields) header_fields.push('trd_' + major_chain_fields[i]);
 
         } else if (complex_filter['receptor_type'] == 'heavy-kappa') {
             if (complex_filter['paired_chain_only'])
-                table_name = 'PairedBCellReceptorComposite';
+                table_name = 'PairedHeavyKappaBCRComplexComposite';
             else
-                table_name = 'BCellReceptorComposite';
+                table_name = 'HeavyKappaBCRComplexComposite';
 
             join_clause += ' FROM "' + table_name + '" c';
-            join_clause += ' LEFT OUTER JOIN "HeavyChain" chh ON c.igh_chain = chh.hash_infer_vdj_sequence_aa';
-            join_clause += ' LEFT OUTER JOIN "KappaChain" chk ON c.igk_chain = chk.hash_infer_vdj_sequence_aa';
             join_clause += ' LEFT OUTER JOIN "Antigen" a ON c.antigen = a.akc_id';
             join_clause += ' LEFT OUTER JOIN "Epitope" e ON c.epitope = e.akc_id';
-            join_clause += ' JOIN "Assay_receptor_composites" arc ON arc.receptor_composites_akc_id = c.akc_id';
+            join_clause += ' JOIN "Assay_hk_bcell_complexes" arc ON arc.hk_bcell_complexes_akc_id = c.akc_id';
             join_clause += ' JOIN "QueryAssay" qa ON qa.akc_id = arc.assay_akc_id';
 
-            if (! count_only) {
-                for (let i in chain_fields) select_fields.push('chh.' + chain_fields[i] + ' AS igh_chain_' + chain_fields[i]);
-                for (let i in chain_fields) select_fields.push('chk.' + chain_fields[i] + ' AS igk_chain_' + chain_fields[i]);
+            for (let i in major_chain_fields) select_fields.push('c.igh_' + major_chain_fields[i]);
+            for (let i in minor_chain_fields) select_fields.push('c.igk_' + minor_chain_fields[i]);
 
-                for (let i in chain_fields) header_fields.push('igh_chain_' + chain_fields[i]);
-                for (let i in chain_fields) header_fields.push('igk_chain_' + chain_fields[i]);
-            }
+            for (let i in major_chain_fields) header_fields.push('igh_' + major_chain_fields[i]);
+            for (let i in minor_chain_fields) header_fields.push('igk_' + minor_chain_fields[i]);
         } else if (complex_filter['receptor_type'] == 'heavy-lambda') {
             if (complex_filter['paired_chain_only'])
-                table_name = 'PairedBCellReceptorComposite';
+                table_name = 'PairedHeavyLambdaBCRComplexComposite';
             else
-                table_name = 'BCellReceptorComposite';
+                table_name = 'HeavyLambdaBCRComplexComposite';
 
             join_clause += ' FROM "' + table_name + '" c';
-            join_clause += ' LEFT OUTER JOIN "HeavyChain" chh ON c.igh_chain = chh.hash_infer_vdj_sequence_aa';
-            join_clause += ' LEFT OUTER JOIN "LambdaChain" chl ON c.igl_chain = chl.hash_infer_vdj_sequence_aa';
             join_clause += ' LEFT OUTER JOIN "Antigen" a ON c.antigen = a.akc_id';
             join_clause += ' LEFT OUTER JOIN "Epitope" e ON c.epitope = e.akc_id';
-            join_clause += ' JOIN "Assay_receptor_composites" arc ON arc.receptor_composites_akc_id = c.akc_id';
+            join_clause += ' JOIN "Assay_hl_bcell_complexes" arc ON arc.hl_bcell_complexes_akc_id = c.akc_id';
             join_clause += ' JOIN "QueryAssay" qa ON qa.akc_id = arc.assay_akc_id';
 
-            if (! count_only) {
-                for (let i in chain_fields) select_fields.push('chh.' + chain_fields[i] + ' AS igh_chain_' + chain_fields[i]);
-                for (let i in chain_fields) select_fields.push('chl.' + chain_fields[i] + ' AS igl_chain_' + chain_fields[i]);
+            for (let i in major_chain_fields) select_fields.push('c.igh_' + major_chain_fields[i]);
+            for (let i in minor_chain_fields) select_fields.push('c.igl_' + minor_chain_fields[i]);
 
-                for (let i in chain_fields) header_fields.push('igh_chain_' + chain_fields[i]);
-                for (let i in chain_fields) header_fields.push('igl_chain_' + chain_fields[i]);
-            }
+            for (let i in major_chain_fields) header_fields.push('igh_' + major_chain_fields[i]);
+            for (let i in minor_chain_fields) header_fields.push('igl_' + minor_chain_fields[i]);
         }
 
         if (! table_name) {
@@ -307,7 +289,9 @@ pgIO.performQueryOperation = async function(complex_filter, assay_filter, error,
         }
 
         // add select fields
-        if (! count_only) {
+        let queryText = 'SELECT ';
+        if (count_only) queryText += ' COUNT(*) ';
+        else {
             queryText += select_fields.join(', ');
             queryText += ', arc.assay_akc_id, qa.assay_object';
         }
@@ -375,7 +359,6 @@ pgIO.performQueryOperation = async function(complex_filter, assay_filter, error,
             let prev_obj = null;
             let i = 0;
             for (const row of res.rows) {
-                //let row = res.rows[i];
 
                 if (download_mode) {
                     download_row_handler(header_fields, row);
@@ -384,16 +367,6 @@ pgIO.performQueryOperation = async function(complex_filter, assay_filter, error,
 
                 if (i == pgSettings.max_results) break;
 
-                // we rely on the results being in akc_id order for the composite
-                if (i > 0) {
-                    if (row['complex_akc_id'] == prev_obj['akc_id']) {
-                        // same complex found in another assay
-                        if (! prev_obj['assays'].includes(row['assay_akc_id']))
-                            prev_obj['assays'].push(row['assay_akc_id']);
-                        continue;
-                    }
-                }
-
                 let obj = { receptor_type: complex_filter['receptor_type'] };
                 prev_obj = obj;
                 if (i % 1000 == 0) console.log(i);
@@ -401,33 +374,33 @@ pgIO.performQueryOperation = async function(complex_filter, assay_filter, error,
                 if (row['complex_akc_id']) {
                     for (let j in complex_fields) obj[complex_fields[j]] = row['complex_' + complex_fields[j]];
                 }
-                if (row['tra_chain_akc_id']) {
+                if (row['tra_akc_id']) {
                     obj['tra_chain'] = {};
-                    for (let j in chain_fields) obj['tra_chain'][chain_fields[j]] = row['tra_chain_' + chain_fields[j]];
+                    for (let j in minor_chain_fields) obj['tra_chain'][minor_chain_fields[j]] = row['tra_' + minor_chain_fields[j]];
                 }
-                if (row['trb_chain_akc_id']) {
+                if (row['trb_akc_id']) {
                     obj['trb_chain'] = {};
-                    for (let j in chain_fields) obj['trb_chain'][chain_fields[j]] = row['trb_chain_' + chain_fields[j]];
+                    for (let j in major_chain_fields) obj['trb_chain'][major_chain_fields[j]] = row['trb_' + major_chain_fields[j]];
                 }
-                if (row['trg_chain_akc_id']) {
+                if (row['trg_akc_id']) {
                     obj['trg_chain'] = {};
-                    for (let j in chain_fields) obj['trg_chain'][chain_fields[j]] = row['trg_chain_' + chain_fields[j]];
+                    for (let j in minor_chain_fields) obj['trg_chain'][minor_chain_fields[j]] = row['trg_' + minor_chain_fields[j]];
                 }
-                if (row['trd_chain_akc_id']) {
+                if (row['trd_akc_id']) {
                     obj['trd_chain'] = {};
-                    for (let j in chain_fields) obj['trd_chain'][chain_fields[j]] = row['trd_chain_' + chain_fields[j]];
+                    for (let j in major_chain_fields) obj['trd_chain'][major_chain_fields[j]] = row['trd_' + major_chain_fields[j]];
                 }
-                if (row['igh_chain_akc_id']) {
+                if (row['igh_akc_id']) {
                     obj['igh_chain'] = {};
-                    for (let j in chain_fields) obj['igh_chain'][chain_fields[j]] = row['igh_chain_' + chain_fields[j]];
+                    for (let j in major_chain_fields) obj['igh_chain'][major_chain_fields[j]] = row['igh_' + major_chain_fields[j]];
                 }
-                if (row['igk_chain_akc_id']) {
+                if (row['igk_akc_id']) {
                     obj['igk_chain'] = {};
-                    for (let j in chain_fields) obj['igk_chain'][chain_fields[j]] = row['igk_chain_' + chain_fields[j]];
+                    for (let j in minor_chain_fields) obj['igk_chain'][minor_chain_fields[j]] = row['igk_' + minor_chain_fields[j]];
                 }
-                if (row['igl_chain_akc_id']) {
+                if (row['igl_akc_id']) {
                     obj['igl_chain'] = {};
-                    for (let j in chain_fields) obj['igl_chain'][chain_fields[j]] = row['igl_chain_' + chain_fields[j]];
+                    for (let j in minor_chain_fields) obj['igl_chain'][minor_chain_fields[j]] = row['igl_' + minor_chain_fields[j]];
                 }
                 if (row['epitope_akc_id']) {
                     if (!obj['epitope']) obj['epitope'] = {};
@@ -456,6 +429,7 @@ pgIO.performQueryOperation = async function(complex_filter, assay_filter, error,
                 else if (complex_filter['receptor_type'] == 'heavy-kappa') result_obj['AntibodyAntigen'] = results;
                 else if (complex_filter['receptor_type'] == 'heavy-lambda') result_obj['AntibodyAntigen'] = results;
                 config.log.info(context, 'Returning ' + results.length + ' complex results.');
+                config.log.info(context, 'Returning ' + Object.keys(assay_results).length + ' assay results.');
                 return Promise.resolve(result_obj);
             }
         } catch (err) {
@@ -524,6 +498,28 @@ pgIO.performQueryToFile = async function(complex_filter, assay_filter, filename,
 
     // the finish event will resolve the promise
     writable.end();
+}
+
+pgIO.summaryStatistics = async function(error) {
+    let context = 'pgIO.summaryStatistics';
+    let pool = pgIO.getPoolConnection();
+
+    // perform query
+    try {
+        let results = [];
+        let queryText = `SELECT * FROM "SummaryStatistics";`;
+        const res = await pool.query(queryText);
+
+        for (const row of res.rows) {
+            results.push(row);
+        }
+
+        config.log.info(context, 'Returning ' + results.length + ' summary statistics.');
+        return Promise.resolve(results);
+    } catch (err) {
+        if (err.message.includes('timeout')) return Promise.reject({ status: 'timeout', message: 'Query timeout.' });
+        else return Promise.reject({ status: 'error', message: err.message });
+    }
 }
 
 pgIO.ontologyTissueList = async function(error) {
